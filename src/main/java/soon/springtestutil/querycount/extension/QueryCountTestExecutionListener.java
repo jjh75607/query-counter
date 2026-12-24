@@ -72,6 +72,10 @@ public class QueryCountTestExecutionListener implements TestExecutionListener {
      * 꺼진 것으로 읽힌다. 로딩을 강제하지 않으려고 <b>이미 떠 있는 컨텍스트만</b> 읽는다.
      */
     private void recoverSettingsIfNoQueryRan(TestContext testContext) {
+        // JUnit 확장을 함께 붙인 테스트는 확장이 먼저 판정하고 비웠다. 되살리면 0건으로 또 보고한다.
+        if (!TestContextHolder.isInTest()) {
+            return;
+        }
         boolean limitArrived = QueryCountContext.getQueryLimit().isActive();
         boolean checkArrived = QueryCountContext.getNPlusOneCheck() != NPlusOneCheck.OFF;
         if ((limitArrived && checkArrived) || !testContext.hasApplicationContext()) {

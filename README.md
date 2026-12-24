@@ -124,6 +124,10 @@ class MemberServiceTest {
 automatically when the test method finishes, so a forgotten `verify()` can never make a test pass
 silently. Call it when you want the failure to surface at that exact line.
 
+**After `verify()`, the next assertion counts only the queries that follow.** To check several things
+about the same queries, put them in one chain: `.select(3).noNPlusOne().verify()`. The settings that
+look at a whole test (`max-queries` and the suite-wide N+1 check) still see every query.
+
 If your test does not load a Spring test context, add
 `@ExtendWith(QueryCountTestExtension.class)` so that recorded queries are still isolated between
 tests. Spring tests do not need it.
@@ -145,7 +149,7 @@ count rather than ten. Expect round trips, not rows.
 
 | Method | Description |
 |---|---|
-| `forTable(String table)` | Assert on a single table. Chain the call to assert different expectations per table |
+| `forTable(String table)` | Assert on a single table. Chain the call to assert different expectations per table. Quotes and letter case are ignored, and `member` also matches `public.member`. Write `public.member` to count that schema only |
 | `forTables(String... tables)` | Restrict the assertion to the given tables, counted together. When omitted, every table is counted |
 | `forTables(List<String> tables)` | Same, taking a list |
 | `select(long expected)` | Expected number of SELECT statements |

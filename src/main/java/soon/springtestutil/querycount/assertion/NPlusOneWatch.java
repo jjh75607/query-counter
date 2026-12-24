@@ -36,7 +36,10 @@ public final class NPlusOneWatch {
             return;
         }
 
-        List<NPlusOneDetector.Finding> findings = NPlusOneDetector.detect(QueryCountContext.getQueries());
+        // 구간을 합쳐서 보면 verify() 사이마다 한 번씩 나간 조회가 N+1 로 묶인다.
+        List<NPlusOneDetector.Finding> findings = QueryCountContext.getSegments().stream()
+            .flatMap(segment -> NPlusOneDetector.detect(segment).stream())
+            .toList();
         if (findings.isEmpty()) {
             return;
         }

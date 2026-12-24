@@ -53,7 +53,8 @@ class QueryCountVerifier {
         List<String> errors = collectErrors();
 
         if (!errors.isEmpty()) {
-            if (this.cachedQueries.isEmpty()) {
+            // 앞에서 검증한 쿼리가 있으면 기록은 되고 있는 것이라 설정을 의심할 이유가 없다.
+            if (QueryCountContext.getSegments().isEmpty()) {
                 errors.add(NO_QUERY_RECORDED_HINT);
             }
             throw new AssertionError(TestContextHolder.getContextInfo() + String.join("\n\n", errors));
@@ -97,7 +98,7 @@ class QueryCountVerifier {
     private List<QueryInfo> queriesOfType(QueryType type, String tableName) {
         return cachedQueries.stream()
             .filter(q -> q.getQueryType() == type)
-            .filter(q -> tableName != null ? q.getTableNames().contains(tableName) : matchesTableFilter(q))
+            .filter(q -> tableName != null ? q.isOnTable(tableName) : matchesTableFilter(q))
             .toList();
     }
 
@@ -145,7 +146,7 @@ class QueryCountVerifier {
         Map<QueryType, ExpectedCount> expected = assertion.getExpectedCounts();
 
         EnumMap<QueryType, Long> actualCounts = cachedQueries.stream()
-            .filter(q -> q.getTableNames().contains(tableName))
+            .filter(q -> q.isOnTable(tableName))
             .collect(Collectors.groupingBy(
                 QueryInfo::getQueryType,
                 () -> new EnumMap<>(QueryType.class),
@@ -198,7 +199,7 @@ class QueryCountVerifier {
                 : tableAssertion.getExpectedCounts().keySet();
 
             List<QueryInfo> violations = cachedQueries.stream()
-                .filter(q -> q.getTableNames().contains(tableName))
+                .filter(q -> q.isOnTable(tableName))
                 .filter(q -> types == null || types.contains(q.getQueryType()))
                 .filter(q -> q.getExecutionTimeMs() != null && q.getExecutionTimeMs() > tableMaxTime)
                 .toList();
@@ -214,9 +215,10 @@ class QueryCountVerifier {
             return;
         }
 
-        List<QueryInfo> target = (tableNames == null || tableNames.isEmpty())
-            ? cachedQueries
-            : cachedQueries.stream().filter(this::hasTableOverlap).toList();
+        // 새로 나간 쿼리가 없으면 직전에 검증한 쿼리를 본다. 0건을 보면 무조건 통과한다.
+        List<List<QueryInfo>> segments = QueryCountContext.getSegments();
+        List<QueryInfo> queries = segments.isEmpty() ? List.of() : segments.get(segments.size() - 1);
+        List<QueryInfo> target = queries.stream().filter(this::matchesTableFilter).toList();
 
         List<NPlusOneDetector.Finding> findings = NPlusOneDetector.detect(target);
         if (!findings.isEmpty()) {
@@ -295,7 +297,7 @@ class QueryCountVerifier {
      * 쿼리가 필터링 대상 테이블과 공통 테이블을 가지는지 확인
      */
     private boolean hasTableOverlap(QueryInfo queryInfo) {
-        return queryInfo.getTableNames().stream().anyMatch(tableNames::contains);
+        return tableNames.stream().anyMatch(queryInfo::isOnTable);
     }
 
 }

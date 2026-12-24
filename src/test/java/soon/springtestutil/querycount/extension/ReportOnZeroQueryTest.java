@@ -41,6 +41,7 @@ class ReportOnZeroQueryTest {
     @BeforeEach
     void setUp() {
         reset();
+        TestContextHolder.setContext("SomeClass", "someMethod");
         logger = (Logger) LoggerFactory.getLogger(QueryLimitWatch.class);
         appender = new ListAppender<>();
         appender.start();
@@ -90,6 +91,19 @@ class ReportOnZeroQueryTest {
         assertThat(appender.list).isEmpty();
         // 컨텍스트를 건드리면 로딩이 강제된다. 부르지 않았는지 확인한다.
         Mockito.verify(testContext, Mockito.never()).getApplicationContext();
+    }
+
+    @DisplayName("JUnit 확장이 먼저 판정을 마친 테스트를 0건으로 다시 보고하지 않는다")
+    @Test
+    void doesNotReportAgainAfterExtension() {
+        // given - 확장을 함께 붙이면 확장이 먼저 보고하고 기록과 테스트 이름을 비운다
+        reset();
+
+        // when
+        listener.afterTestMethod(testContextWith("query-counter.max-queries.report", "true"));
+
+        // then
+        assertThat(appender.list).isEmpty();
     }
 
     private TestContext testContextWith(String key, String value) {

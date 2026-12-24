@@ -6,6 +6,7 @@ import soon.springtestutil.querycount.QueryType;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,7 +17,7 @@ public class QueryInfo {
     // 부정 룩어헤드는 H2 의 select ... from final table (insert ...) 에서 final 을 테이블
     // 이름으로 뽑지 않기 위한 것이다. 안쪽의 into member 는 그대로 잡힌다.
     private static final Pattern TABLE_NAME_PATTERN = Pattern.compile(
-        "\\b(from|join|into|update|delete\\s+from)\\s+(?!(?:final|new|old)\\s+table\\s*\\()([a-zA-Z0-9_`.\"]+)",
+        "\\b(from|join|into|update|delete\\s+from)\\s+(?!(?:final|new|old)\\s+table\\s*\\()([a-zA-Z0-9_`.\"\\[\\]]+)",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -55,6 +56,21 @@ public class QueryInfo {
             .map(set -> set == null ? Collections.emptyList() : Collections.unmodifiableList(set))
             .map(set -> (List<Object>) set)
             .toList();
+    }
+
+    /**
+     * 이 쿼리가 그 테이블을 건드리는지 본다. 따옴표와 대소문자는 무시하고, 스키마는
+     * {@code tableName} 에 적었을 때만 비교한다. {@code member} 는 {@code "public"."MEMBER"} 와 맞는다.
+     */
+    public boolean isOnTable(String tableName) {
+        String wanted = normalize(tableName);
+        return tableNames.stream()
+            .map(QueryInfo::normalize)
+            .anyMatch(name -> name.equals(wanted) || name.endsWith("." + wanted));
+    }
+
+    private static String normalize(String tableName) {
+        return tableName.replaceAll("[`\"\\[\\]]", "").toLowerCase(Locale.ROOT);
     }
 
     private Set<String> extractTableNames(String query) {

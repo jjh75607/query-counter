@@ -125,6 +125,10 @@ class MemberServiceTest {
 검증되므로, `verify()`를 잊어서 테스트가 조용히 통과하는 일이 없습니다. 그 줄에서 바로 실패를
 보고 싶을 때 호출하면 됩니다.
 
+**`verify()` 를 부른 뒤의 어서션은 그 뒤에 나간 쿼리만 셉니다.** 같은 쿼리를 두고 여러 가지를
+확인하려면 `.select(3).noNPlusOne().verify()` 처럼 한 체인에 적으면 됩니다. 테스트 전체를 보는
+설정(`max-queries` 와 모든 테스트에서 도는 N+1 검사)은 그래도 모든 쿼리를 봅니다.
+
 Spring 테스트 컨텍스트를 띄우지 않는 테스트라면 `@ExtendWith(QueryCountTestExtension.class)`를
 붙여야 테스트 간에 기록이 격리됩니다. Spring 테스트에는 필요하지 않습니다.
 
@@ -145,7 +149,7 @@ Spring 테스트 컨텍스트를 띄우지 않는 테스트라면 `@ExtendWith(Q
 
 | 메서드 | 설명 |
 |---|---|
-| `forTable(String table)` | 특정 테이블에 대한 검증 조건을 설정합니다. 체이닝으로 테이블마다 다른 조건 설정 가능 |
+| `forTable(String table)` | 특정 테이블에 대한 검증 조건을 설정합니다. 체이닝으로 테이블마다 다른 조건 설정 가능. 따옴표와 대소문자는 무시하고 `member` 는 `public.member` 와도 맞습니다. 한 스키마만 세려면 `public.member` 로 적습니다 |
 | `forTables(String... tables)` | 지정한 테이블들의 쿼리를 합쳐서 검증합니다. 지정하지 않으면 모든 테이블을 검증합니다 |
 | `forTables(List<String> tables)` | 리스트로 지정 |
 | `select(long expected)` | SELECT 쿼리 실행 횟수 |

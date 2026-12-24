@@ -91,12 +91,26 @@ public class QueryCountListener implements QueryExecutionListener {
         QueryCountContext.addQuery(queryType, sql, elapsedMs, parameters);
     }
 
+    /**
+     * 지금 실행이 감싼 DataSource 를 몇 겹 지나는 중인지 센다. 읽기와 쓰기 DB 를 골라 쓰는 빈과
+     * 골라지는 빈이 모두 감싸지면 두 겹이고, 가장 바깥에서만 기록해야 한 건이 된다.
+     */
+    private static final ThreadLocal<Integer> executionDepth = ThreadLocal.withInitial(() -> 0);
+
     @Override
     public void beforeQuery(ExecutionInfo execInfo, List<QueryInfo> queryInfoList) {
+        executionDepth.set(executionDepth.get() + 1);
     }
 
     @Override
     public void afterQuery(ExecutionInfo execInfo, List<QueryInfo> queryInfoList) {
+        int depth = executionDepth.get();
+        if (depth > 1) {
+            executionDepth.set(depth - 1);
+            return;
+        }
+        executionDepth.remove();
+
         // 설정은 애플리케이션 컨텍스트에 있고 테스트를 끝내는 리스너는 그 컨텍스트를 만질 수
         // 없다. 그래서 기록하는 이쪽이 모드를 같은 ThreadLocal 에 실어 나른다.
         QueryCountContext.requestNPlusOneCheck(nPlusOneCheck);

@@ -4,6 +4,7 @@ import soon.springtestutil.querycount.QueryType;
 import soon.springtestutil.querycount.context.QueryInfo;
 
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -78,7 +79,7 @@ final class NPlusOneDetector {
             }
             distinctParametersBySql
                 .computeIfAbsent(query.getQuery(), sql -> new LinkedHashSet<>())
-                .add(query.getParameters());
+                .add(comparable(query.getParameters()));
             executionCountBySql.merge(query.getQuery(), 1, Integer::sum);
         }
 
@@ -89,6 +90,17 @@ final class NPlusOneDetector {
             }
         });
         return findings;
+    }
+
+    private static List<List<Object>> comparable(List<List<Object>> parameters) {
+        return parameters.stream()
+            .map(set -> set.stream().map(NPlusOneDetector::comparable).collect(Collectors.toList()))
+            .collect(Collectors.toList());
+    }
+
+    // 배열은 내용이 같아도 equals 가 다르다. BINARY(16) UUID 가 이렇게 바인딩된다.
+    private static Object comparable(Object value) {
+        return value instanceof byte[] bytes ? "0x" + HexFormat.of().formatHex(bytes) : value;
     }
 
 }

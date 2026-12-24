@@ -5,9 +5,12 @@ import soon.springtestutil.core.context.TestContextHolder;
 import soon.springtestutil.querycount.QueryLimit;
 import soon.springtestutil.querycount.QueryType;
 import soon.springtestutil.querycount.context.QueryCountContext;
+import soon.springtestutil.querycount.context.QueryInfo;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * Applies the per-test query limit, and reports counts when asked.
@@ -42,7 +45,13 @@ public final class QueryLimitWatch {
             return;
         }
 
-        EnumMap<QueryType, Long> counts = QueryCountContext.getQueryCounts();
+        EnumMap<QueryType, Long> counts = QueryCountContext.getSegments().stream()
+            .flatMap(List::stream)
+            .collect(Collectors.groupingBy(
+                QueryInfo::getQueryType,
+                () -> new EnumMap<>(QueryType.class),
+                Collectors.counting()
+            ));
         long total = counts.values().stream().mapToLong(Long::longValue).sum();
 
         if (limit.report()) {

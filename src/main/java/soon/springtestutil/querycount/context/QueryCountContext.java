@@ -1,5 +1,6 @@
 package soon.springtestutil.querycount.context;
 
+import soon.springtestutil.core.context.TestContextHolder;
 import soon.springtestutil.querycount.NPlusOneCheck;
 import soon.springtestutil.querycount.QueryLimit;
 import soon.springtestutil.querycount.QueryType;
@@ -15,8 +16,8 @@ import java.util.stream.Collectors;
  * <p>Uses {@link ThreadLocal} so that concurrently running tests do not see each
  * other's queries. Every method is static and this class cannot be instantiated.
  *
- * <p>The collected state is cleared before and after each test, and again when
- * an assertion completes. Tests that never assert must clear it themselves.
+ * <p>The collected state is cleared before and after each test. When an assertion
+ * completes, the next one starts from zero.
  */
 public final class QueryCountContext {
 
@@ -27,6 +28,9 @@ public final class QueryCountContext {
         ThreadLocal.withInitial(() -> QueryLimit.OFF);
 
     private static final ThreadLocal<List<QueryInfo>> queries = ThreadLocal
+        .withInitial(ArrayList::new);
+
+    private static final ThreadLocal<List<List<QueryInfo>>> verifiedSegments = ThreadLocal
         .withInitial(ArrayList::new);
 
     private QueryCountContext() {
@@ -124,8 +128,35 @@ public final class QueryCountContext {
             ));
     }
 
+    /**
+     * Sets the queries recorded so far aside, so the next assertion starts from zero.
+     *
+     * <p>Internal wiring, called when an assertion completes. The queries are kept because the
+     * per-test limit, the report and the global N+1 check look at the whole test.
+     */
+    public static void closeSegment() {
+        List<QueryInfo> current = queries.get();
+        // 테스트 경계를 알려 주는 리스너가 안 도는 구성에서는 남겨 둔 것을 비울 사람이 없다.
+        if (!current.isEmpty() && TestContextHolder.isInTest()) {
+            verifiedSegments.get().add(current);
+        }
+        queries.remove();
+    }
+
+    /**
+     * Returns every query of the current test, split where an assertion completed.
+     */
+    public static List<List<QueryInfo>> getSegments() {
+        List<List<QueryInfo>> segments = new ArrayList<>(verifiedSegments.get());
+        if (!queries.get().isEmpty()) {
+            segments.add(getQueries());
+        }
+        return segments;
+    }
+
     public static void clear() {
         queries.remove();
+        verifiedSegments.remove();
         nPlusOneCheck.remove();
         OtherThreadQueries.clear();
         queryLimit.remove();
