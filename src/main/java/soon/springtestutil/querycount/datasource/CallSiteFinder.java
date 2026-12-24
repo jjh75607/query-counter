@@ -8,10 +8,8 @@ import java.util.stream.Collectors;
 import static java.lang.StackWalker.Option.RETAIN_CLASS_REFERENCE;
 
 /**
- * 지금 나가는 쿼리를 애플리케이션 코드의 어느 자리가 불렀는지 찾습니다.
- *
- * <p>호출 스택에서 라이브러리 프레임을 걷어내고 남은 것 전부가 자리입니다. 가장 안쪽 줄만 보면
- * 테스트 두 줄이 같은 서비스 메서드를 부른 것과 반복문이 부른 것이 갈리지 않습니다.
+ * 쿼리를 부른 애플리케이션 코드의 자리를 찾는다. 라이브러리 프레임을 뺀 호출 스택 전체가 자리다.
+ * 안쪽 줄만 보면 테스트 두 줄이 같은 메서드를 부른 것과 반복문이 부른 것이 갈리지 않는다.
  */
 final class CallSiteFinder {
 

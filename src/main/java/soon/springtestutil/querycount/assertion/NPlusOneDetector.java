@@ -13,12 +13,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 코드의 같은 자리에서 같은 SELECT 가 서로 다른 파라미터 값으로 반복 실행됐는지 찾습니다.
+ * 코드의 같은 자리에서 같은 SELECT 가 서로 다른 파라미터 값으로 반복 실행됐는지 찾는다.
  *
- * <p>테스트가 같은 조회를 두 줄에서 한 번씩 부른 것은 자리가 달라 반복이 아닙니다.
- *
- * <p>파라미터까지 같은 반복은 N+1 이 아니라 중복 조회이므로 세지 않습니다. 값이 달라야
- * 부모 한 건마다 자식을 한 번씩 읽은 모양이 됩니다.
+ * <p>파라미터까지 같은 반복은 N+1 이 아니라 중복 조회이므로 세지 않는다. 값이 달라야
+ * 부모 한 건마다 자식을 한 번씩 읽은 모양이 된다.
  */
 final class NPlusOneDetector {
 
@@ -46,7 +44,7 @@ final class NPlusOneDetector {
      * 찾은 것을 사람이 읽을 문장으로 만듭니다. 어서션 실패와 전역 검사가 같은 형식을
      * 쓰도록 여기 둡니다.
      *
-     * @param verdict 첫 줄의 앞부분. 실패인지 보고인지에 따라 달라집니다
+     * @param verdict 첫 줄의 앞부분. 예: {@code N+1 check failed}
      */
     static String format(List<Finding> findings, String verdict) {
         // 같은 SQL 이 두 자리에서 반복되면 항목은 둘이고 SQL 종류는 하나다.
@@ -106,9 +104,7 @@ final class NPlusOneDetector {
         return findings;
     }
 
-    /**
-     * 반복으로 묶는 단위입니다. 자리를 모르면 {@code callSite} 가 {@code null} 이라 SQL 만으로 묶입니다.
-     */
+    // 자리를 모르면 callSite 가 null 이라 SQL 만으로 묶인다. 진짜 N+1 을 놓치지 않는 쪽이다.
     private record Origin(String sql, String callSite) {
     }
 
