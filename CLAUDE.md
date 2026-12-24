@@ -64,8 +64,8 @@ querycount/
 무해하므로 조건 없이 수행한다.
 
 **금지되는 것은 로딩을 강제하는 것이지 컨텍스트를 읽는 것 자체가 아니다.**
-`QueryCountTestExecutionListener.recoverSettingsIfNoQueryRan` 이 유일한 예외다. 쿼리가 0건이라
-설정이 기록 경로를 못 타고 온 경우에만, `hasApplicationContext()` 로 **이미 떠 있는 것을 확인한
+`QueryCountTestExecutionListener.recoverSettingsIfNoQueryRan` 이 유일한 예외다. 테스트 스레드에서
+나간 쿼리가 0건이라 설정이 기록 경로를 못 타고 온 경우에만, `hasApplicationContext()` 로 **이미 떠 있는 것을 확인한
 뒤에** 읽는다. 안 떠 있으면 그냥 둔다. 컨텍스트가 없다는 것은 DataSource 도 없다는 뜻이라
 보고할 것도 없다. 이 조건을 지키는지는 `ReportOnZeroQueryTest` 가 고정한다
 (`getApplicationContext()` 를 부르지 않는지 검증하는 테스트가 있다).
@@ -79,8 +79,12 @@ querycount/
 
 `QueryCountListener.route` 가 그 자리다. 테스트가 만들지 않은 스레드(톰캣 워커 등)에서 나간
 쿼리는 `query-counter.other-threads.enabled` 가 켜져 있으면 `OtherThreadQueries` 에 모으고,
-테스트가 끝날 때 `QueryCountContext.mergeOtherThreadQueries` 가 가져간다. **드레인은 판정보다
+판정할 때 `QueryCountContext.mergeOtherThreadQueries` 가 가져간다. **드레인은 판정보다
 먼저 한다.** 합치기 전에 판정하면 합친 의미가 없다.
+
+**판정하는 자리가 셋이고 셋 다 합쳐야 한다.** Spring 리스너, JUnit 확장, 그리고 테스트 안에서
+직접 부르는 `verify()` 다. 처음에는 확장에만 넣어서 보통의 Spring 테스트에서는 설정을 켜도 0건이었고,
+테스트가 합치기를 손으로 불러 확인하는 바람에 세 릴리스 동안 드러나지 않았다.
 
 `OtherThreadQueries` 는 static 가변 상태다. 예전에 static 플래그가 리셋되지 않아 걷어낸 적이
 있으므로 규율을 셋으로 정했다. 비어 있는 것이 안전한 기본이고, `clear()` 가 테스트 기록과 함께

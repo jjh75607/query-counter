@@ -186,6 +186,9 @@ public class QueryCounterAssertion {
     private void doVerify() {
         pending.get().remove(this);
 
+        // 테스트 안에서 verify() 를 부르면 테스트 끝의 합치기보다 먼저 판정하게 된다.
+        QueryCountContext.mergeOtherThreadQueries();
+
         QueryCountVerifier verifier = new QueryCountVerifier(
             expectedCounts,
             tableAssertions,

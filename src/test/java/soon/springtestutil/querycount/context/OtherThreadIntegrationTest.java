@@ -8,12 +8,14 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import soon.springtestutil.config.AutoConfig;
+import soon.springtestutil.querycount.assertion.QueryCounterAssertion;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
  * 다른 스레드에서 실제로 쿼리를 날려 합쳐지는지 봅니다.
@@ -80,6 +82,29 @@ class OtherThreadIntegrationTest {
         assertThat(QueryCountContext.getQueryCounts())
             .containsEntry(soon.springtestutil.querycount.QueryType.INSERT, 1L)
             .containsEntry(soon.springtestutil.querycount.QueryType.SELECT, 1L);
+    }
+
+    @DisplayName("테스트 안에서 verify() 를 부르면 다른 스레드에서 나간 쿼리까지 세어 판정한다")
+    @Test
+    void verifyShouldCountOtherThreadQueries() throws Exception {
+        // given
+        queryOnAnotherThread();
+
+        // when, then
+        assertThatCode(() -> QueryCounterAssertion.assertCounts()
+            .select(1)
+            .verify())
+            .doesNotThrowAnyException();
+    }
+
+    @DisplayName("verify() 를 안 불러도 테스트가 끝날 때 다른 스레드에서 나간 쿼리까지 세어 판정한다")
+    @Test
+    void pendingAssertionShouldCountOtherThreadQueries() throws Exception {
+        // given
+        queryOnAnotherThread();
+
+        // when, then - 등록된 리스너가 끝에서 판정한다. 합치지 않으면 0건이라 이 테스트가 실패한다
+        QueryCounterAssertion.assertCounts().select(1);
     }
 
 }
