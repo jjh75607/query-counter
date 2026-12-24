@@ -256,13 +256,13 @@ Some N+1s do not grow here, so the assertion passes:
 | Passes with an N+1 in the code | What to do |
 |---|---|
 | Every row points at the same association, which is read once | Give each row its own, as `saveMemberInOwnTeam` does |
-| The query does not return the added rows, because of a filter, a page of 2 or fewer, or a server thread that cannot see the uncommitted rows of a `@Transactional` test | Make the added rows match, and commit them when the test sends a real HTTP request |
+| The query does not return the added rows, because of a filter, a page of 2 or fewer, a page already filled by rows that existed before, or a server thread that cannot see the uncommitted rows of a `@Transactional` test | Make the added rows match, and commit them when the test sends a real HTTP request |
 | The lazy association is never touched inside the second argument | Touch it there, or call the layer that builds the response |
 | The query per row is an INSERT, UPDATE or DELETE | Only SELECTs are compared |
 
-The other direction happens with a page size of 3 to 9. Spring Data skips the count query while the
-page is not full, so it shows up only in the second run and the assertion fails. Use a page size of
-10 or more in that test.
+A SELECT that runs once, and only in the second run, does not fail the assertion when it is the only
+one that grew. That is what the count query of a Spring Data `Page` looks like: it is skipped until
+the page is full.
 
 Queries from both runs and from adding the rows still count toward `max-queries.per-test` and the
 suite-wide N+1 check.
