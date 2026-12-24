@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import soon.springtestutil.querycount.assertion.QueryCounterAssertion;
+import soon.springtestutil.querycount.assertion.QueryGrowthAssertion;
 import soon.springtestutil.querycount.context.QueryCountContext;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,6 +58,18 @@ class PublishedLibrarySmokeTest {
         // 실패가 실제로 실패로 나오는지는 이쪽이 지킨다.
         assertThatThrownBy(() -> QueryCounterAssertion.assertCounts().select(99).verify())
             .isInstanceOf(AssertionError.class);
+    }
+
+    @DisplayName("JPA 가 없는 프로젝트에서도 데이터를 늘려 조회 수를 비교한다")
+    @Test
+    void comparesSelectsWithoutJpa() {
+        // given
+        createTable();
+
+        // when, then - 이 프로젝트에는 spring-orm 이 없다. JPA 타입을 건드리면 여기서 드러난다
+        QueryGrowthAssertion.assertSelectsStayConstant(
+            i -> jdbcTemplate.update("insert into member (id) values (?)", i),
+            () -> jdbcTemplate.queryForList("select id from member", Integer.class));
     }
 
     private void createTable() {
