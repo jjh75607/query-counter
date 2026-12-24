@@ -293,7 +293,7 @@ JAVA_HOME=~/.sdkman/candidates/java/21.0.12-tem ./gradlew test
 
 # 발행물을 소비자로서 받아 호출한다. 로컬에서 돌릴 때도 발행이 먼저다
 ./gradlew publishToMavenLocal -PpublishVersion=0.0.0-SMOKE-SNAPSHOT
-./gradlew -p smoke test -PlibraryVersion=0.0.0-SMOKE-SNAPSHOT -PspringBootVersion=4.1.0
+./gradlew -p smoke test -PlibraryVersion=0.0.0-SMOKE-SNAPSHOT -PspringBootVersion=4.2.1
 ```
 
 포맷 검사는 Spotless 다. `spotlessCheck` 가 `check` 에 물려 있어 `./gradlew build` 와
