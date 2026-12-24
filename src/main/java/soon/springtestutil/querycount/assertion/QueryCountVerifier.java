@@ -53,7 +53,8 @@ class QueryCountVerifier {
         List<String> errors = collectErrors();
 
         if (!errors.isEmpty()) {
-            if (this.cachedQueries.isEmpty()) {
+            // 앞에서 검증한 쿼리가 있으면 기록은 되고 있는 것이라 설정을 의심할 이유가 없다.
+            if (QueryCountContext.getSegments().isEmpty()) {
                 errors.add(NO_QUERY_RECORDED_HINT);
             }
             throw new AssertionError(TestContextHolder.getContextInfo() + String.join("\n\n", errors));
@@ -214,9 +215,10 @@ class QueryCountVerifier {
             return;
         }
 
-        List<QueryInfo> target = (tableNames == null || tableNames.isEmpty())
-            ? cachedQueries
-            : cachedQueries.stream().filter(this::hasTableOverlap).toList();
+        // 새로 나간 쿼리가 없으면 직전에 검증한 쿼리를 본다. 0건을 보면 무조건 통과한다.
+        List<List<QueryInfo>> segments = QueryCountContext.getSegments();
+        List<QueryInfo> queries = segments.isEmpty() ? List.of() : segments.get(segments.size() - 1);
+        List<QueryInfo> target = queries.stream().filter(this::matchesTableFilter).toList();
 
         List<NPlusOneDetector.Finding> findings = NPlusOneDetector.detect(target);
         if (!findings.isEmpty()) {

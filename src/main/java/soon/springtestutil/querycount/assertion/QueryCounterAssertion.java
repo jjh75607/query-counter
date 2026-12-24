@@ -133,6 +133,9 @@ public class QueryCounterAssertion {
      * Use {@code select(atMost(n))} when you want to allow a number of queries instead.
      *
      * <p>Honours {@link #forTables(String...)} when it was set.
+     *
+     * <p>When no query ran since the last {@link #verify()}, the queries that call verified
+     * are checked instead. Otherwise a separate chain would find nothing and always pass.
      */
     public QueryCounterAssertion noNPlusOne() {
         this.noNPlusOne = true;
@@ -144,20 +147,25 @@ public class QueryCounterAssertion {
         return this;
     }
 
+    /**
+     * Runs the assertion now. The next assertion counts only the queries that follow.
+     *
+     * <p>To check several things about the same queries, put them in one chain.
+     */
     public void verify() {
         try {
             doVerify();
         } finally {
-            QueryCountContext.clear();
+            QueryCountContext.closeSegment();
         }
     }
 
     /**
-     * Verifies every assertion that was created but never verified, then clears the
-     * recorded queries. Called automatically after each test method.
+     * Verifies every assertion that was created but never verified. Called automatically
+     * after each test method.
      *
-     * <p>All remaining assertions are checked before the recorded queries are cleared,
-     * so having several unverified assertions still reports each of them correctly.
+     * <p>All remaining assertions look at the same recorded queries, so having several
+     * unverified assertions still reports each of them correctly.
      */
     public static void verifyPending() {
         List<QueryCounterAssertion> remaining = new ArrayList<>(pending.get());
@@ -172,7 +180,7 @@ public class QueryCounterAssertion {
                 assertion.doVerify();
             }
         } finally {
-            QueryCountContext.clear();
+            QueryCountContext.closeSegment();
         }
     }
 

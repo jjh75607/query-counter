@@ -141,6 +141,7 @@ class QueryCountTestExecutionListenerCallbackTest {
     @Test
     void globalNPlusOneCheckSeesOtherThreadQueries() throws Exception {
         // given - 같은 SELECT 를 값만 바꿔 두 번. 테스트 스레드에는 쿼리도 설정도 없다
+        TestContextHolder.setContext("SomeClass", "someMethod");
         String sql = "select name from team where id=?";
         OtherThreadQueries.add(new QueryInfo(QueryType.SELECT, sql, null, List.of(List.of(1))));
         OtherThreadQueries.add(new QueryInfo(QueryType.SELECT, sql, null, List.of(List.of(2))));
