@@ -44,9 +44,10 @@ class GlobalNPlusOneIntegrationTest {
     @DisplayName("프로퍼티로 켠 모드가 실제 쿼리 실행을 통해 테스트 경계까지 전달된다")
     @Test
     void modeShouldReachTestBoundaryThroughRecordedQueries() {
-        // given - 같은 SELECT 를 값만 바꿔 두 번 날린다. N+1 과 같은 모양이다
-        jdbcTemplate.queryForObject("SELECT name FROM team WHERE id = ?", String.class, 1);
-        jdbcTemplate.queryForObject("SELECT name FROM team WHERE id = ?", String.class, 2);
+        // given - 같은 자리에서 같은 SELECT 를 값만 바꿔 두 번 날린다. N+1 과 같은 모양이다
+        for (int id = 1; id <= 2; id++) {
+            jdbcTemplate.queryForObject("SELECT name FROM team WHERE id = ?", String.class, id);
+        }
 
         // when
         NPlusOneCheck check = QueryCountContext.getNPlusOneCheck();

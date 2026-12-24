@@ -32,6 +32,12 @@ public class QueryInfo {
      */
     private final List<List<Object>> parameters;
 
+    /**
+     * 이 쿼리를 부른 애플리케이션 코드의 자리다. 안쪽 프레임부터 적는다. 모르면 {@code null} 이다.
+     * 예: {@code OwnerService.findAll:42 < OwnerServiceTest.readsOwners:30}
+     */
+    private final String callSite;
+
     public QueryInfo(QueryType queryType, String query) {
         this(queryType, query, null);
     }
@@ -41,6 +47,17 @@ public class QueryInfo {
     }
 
     public QueryInfo(QueryType queryType, String query, Long executionTimeMs, List<List<Object>> parameters) {
+        this(queryType, query, executionTimeMs, parameters, null);
+    }
+
+    public QueryInfo(
+        QueryType queryType,
+        String query,
+        Long executionTimeMs,
+        List<List<Object>> parameters,
+        String callSite
+    ) {
+        this.callSite = callSite;
         this.queryType = queryType;
         this.query = query;
         this.tableNames = extractTableNames(query);

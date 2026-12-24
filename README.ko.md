@@ -25,8 +25,9 @@ QueryCounterAssertion.assertCounts()
 
 ## 무엇을 막습니까
 
-- **고친 N+1 이 돌아오는 것.** `noNPlusOne()` 은 같은 SELECT 가 서로 다른 파라미터 값으로
-  반복되면 실패시킵니다. 테스트 데이터가 몇 건인지 몰라도 됩니다.
+- **고친 N+1 이 돌아오는 것.** `noNPlusOne()` 은 코드의 같은 자리에서 같은 SELECT 가 서로 다른
+  파라미터 값으로 반복되면 실패시키고, 그 자리를 알려 줍니다. 테스트 데이터가 몇 건인지 몰라도
+  됩니다.
 - **쿼리 수가 조용히 늘어나는 것.** `select(3)` 은 5가 되는 순간 빌드를 실패시키고, 실제로
   나간 SQL 을 함께 보여줍니다.
 - **느린 쿼리가 슬쩍 들어오는 것.** `maxExecutionTimeMs(100)` 은 한 문장이라도 넘기면
@@ -48,7 +49,8 @@ QueryCounterAssertion.assertCounts()
 이유로 기존 테스트의 동작이 달라지지 않습니다.
 
 QuickPerf 는 SQL 을 넘어 JVM 힙 측정까지 다룹니다. 그만한 범위가 필요하면 그쪽을 쓰시면
-됩니다. 아래 N+1 판정 기준은 QuickPerf 가 N+1 을 정의하는 방식을 따랐습니다.
+됩니다. 아래 N+1 판정 기준은 QuickPerf 가 N+1 을 정의하는 방식에서 출발했고, 반복이 코드의 같은
+자리에서 나왔을 것을 더했습니다.
 
 ## 요구 사항
 
@@ -170,7 +172,7 @@ Spring 테스트 컨텍스트를 띄우지 않는 테스트라면 `@ExtendWith(Q
 | `delete(long expected)` | DELETE 쿼리 실행 횟수 |
 | `others(long expected)` | 나머지 쿼리 실행 횟수 |
 | `maxExecutionTimeMs(long ms)` | 개별 쿼리가 이 시간을 넘기면 실패 |
-| `noNPlusOne()` | 같은 SELECT가 서로 다른 파라미터 값으로 실행되면 실패 |
+| `noNPlusOne()` | 코드의 같은 자리에서 같은 SELECT가 서로 다른 파라미터 값으로 실행되면 실패 |
 | `verify()` | 지금 검증합니다. 선택 사항이며, 검증하지 않은 어서션은 테스트 후 자동으로 검사됩니다 |
 
 기대값은 `long`이므로 상수뿐 아니라 식도 넘길 수 있습니다. 테스트 데이터의 개수나 파라미터화
@@ -191,8 +193,8 @@ QueryCounterAssertion.assertCounts()
 숫자를 그대로 넘기면 종전처럼 정확한 값 검증입니다. `select(3)` 과 `select(exactly(3))` 은
 같습니다.
 
-**N+1 잡기.** `noNPlusOne()` 은 하나의 SELECT가 서로 다른 파라미터 값으로 두 번 이상 실행되면
-실패시킵니다. 부모 한 건마다 자식을 한 번씩 읽은 모양이 곧 N+1입니다.
+**N+1 잡기.** `noNPlusOne()` 은 코드의 같은 자리에서 하나의 SELECT가 서로 다른 파라미터 값으로
+두 번 이상 실행되면 실패시킵니다. 부모 한 건마다 자식을 한 번씩 읽은 모양이 곧 N+1입니다.
 
 ```java
 QueryCounterAssertion.assertCounts()
@@ -207,6 +209,10 @@ JDBC 배치로 나간 문장도 왕복이 한 번이라 대상이 아닙니다.
 
 임계값은 없습니다. 값이 다른 반복이 하나라도 있으면 실패입니다. 몇 번까지 허용하고 싶으면
 `select(atMost(n))` 을 쓰시면 됩니다. `forTables` 를 지정하면 그 테이블의 쿼리만 봅니다.
+
+**같은 자리란** 스프링, 하이버네이트 같은 라이브러리의 프레임을 뺀 호출 스택 전체가 같은 것입니다.
+테스트가 같은 조회를 두 줄에서 한 번씩 부르면 자리가 둘이라 보고하지 않습니다. 반복문 안에서
+부르면 자리가 하나라 보고합니다.
 
 ### 예제
 
@@ -305,7 +311,7 @@ void expectationPerParameterizedCase(int memberCount) {
 
 - 예상과 실제 쿼리 횟수가 다르면 `AssertionError`가 발생합니다.
 - `maxExecutionTimeMs`를 초과하는 쿼리가 있으면 `AssertionError`가 발생합니다.
-- `noNPlusOne()` 이 파라미터가 다른 SELECT 반복을 찾으면 `AssertionError`가 발생합니다.
+- `noNPlusOne()` 이 같은 자리에서 파라미터가 다른 SELECT 반복을 찾으면 `AssertionError`가 발생합니다.
 - 어긋난 항목을 모두 모아 한 번에 보고하므로 하나씩 고쳐가며 발견하지 않아도 됩니다.
 
 ### 에러 메시지 형식
@@ -341,13 +347,15 @@ Query execution time assertion failed: max=100ms, violations=1
 [1] 120ms > 100ms, type=SELECT, SQL: SELECT * FROM member
 ```
 
-N+1 실패는 반복된 문장과 서로 달랐던 값을 함께 보여줍니다. 어떤 연관을 함께 읽어야 하는지
-바로 보입니다.
+N+1 실패는 반복된 자리와 문장, 서로 달랐던 값을 함께 보여줍니다. 어느 줄을 고치고 어떤 연관을
+함께 읽어야 하는지 바로 보입니다. `at` 줄은 쿼리에 가장 가까운 코드부터 시작해 그것을 부른 쪽을
+따라 테스트까지 적습니다.
 
 ```text
 java.lang.AssertionError: [Test: {패키지}.{클래스}#{메서드}]
 N+1 assertion failed: 1 query shape ran with different parameter values
 [1] 3 executions, 3 distinct parameter values
+    at MemberService.teamNames:24 < MemberServiceTest.readsTeamNames:41
     SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
     params: [1], [2], [3]
 ```
@@ -359,6 +367,7 @@ N+1 assertion failed: 1 query shape ran with different parameter values
 java.lang.AssertionError: [Test: {패키지}.{클래스}#{메서드}]
 N+1 check failed: 1 query shape ran with different parameter values
 [1] 3 executions, 3 distinct parameter values
+    at MemberService.teamNames:24 < MemberServiceTest.readsTeamNames:41
     SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
     params: [1], [2], [3]
 ```
@@ -486,27 +495,8 @@ query-counter:
 말고는 할 수 있는 일이 없으니, 순서는 이렇습니다. 켜서 목록을 읽고, 하나씩 고치고, 그다음
 `fail: true` 로 돌아오지 못하게 막습니다.
 
-판정 기준은 `noNPlusOne()` 과 같습니다. 같은 SELECT 가 파라미터 값을 바꿔 여러 번 실행된
-경우입니다. 값까지 같은 반복은 N+1 이 아니라 중복 조회이므로 보고하지 않습니다.
-
-**이 규칙이 함께 잡는 것.** 규칙이 "같은 SELECT 모양에 다른 파라미터 값"이라, N+1 이 아닌데도
-그 모양이 되는 테스트 방식이 있습니다. 공개 테스트 스위트 넷에 돌렸더니 보고된 83개 중
-38개가 그런 경우였습니다. 몇 개나 보일지는 검사 대상 코드보다 **스위트를 어떻게 썼는가**에
-훨씬 크게 좌우됩니다. 어떤 스위트는 46개 중 4개였고 다른 스위트는 25개 전부였습니다.
-
-| 테스트 방식 | 보고되는 모양 | 예 |
-|---|---|---|
-| 한 테스트에서 찾는 경우와 못 찾는 경우를 함께 확인 | 같은 조회가 인자만 바꿔 두 번 | `findByLastName("Davis")` 뒤에 `findByLastName("Daviss")` |
-| 한 테스트에서 다음 장으로 넘기며 확인 | 같은 쿼리가 커서나 오프셋만 바꿔 | 1장을 읽고 2장을 읽기 |
-| 한 테스트에서 생성, 수정, 삭제를 차례로 | 단계마다 같은 행을 id 로 다시 읽음 | `register(...)` 를 연달아 세 번 |
-
-**반복 횟수로는 진짜와 못 가릅니다.** 테스트가 부모를 둘만 건드리면 진짜 지연 로딩 N+1 도
-2회로 나오고, 조회를 반복해 부르는 테스트는 7회까지 갑니다. 코드를 고치기 전에 보고된 SQL 과
-파라미터를 읽으십시오. 진짜 N+1 은 **바로 앞 쿼리가 돌려준 행**에서 파라미터를 받고, 위의
-경우들은 테스트 코드에서 받습니다.
-
-`noNPlusOne()` 은 직접 고른 테스트에만 적용되므로, 이 이야기는 주로 스위트 전체에 켜는
-`query-counter.n-plus-one.enabled` 에 해당합니다.
+판정 기준은 `noNPlusOne()` 과 같습니다. 코드의 같은 자리에서 같은 SELECT 가 파라미터 값을 바꿔
+여러 번 실행된 경우입니다. 값까지 같은 반복은 N+1 이 아니라 중복 조회이므로 보고하지 않습니다.
 
 테스트에는 아무것도 적지 않습니다. 아래 예제는
 [`src/test/java/soon/springtestutil/example/GlobalNPlusOneExampleTest.java`](src/test/java/soon/springtestutil/example/GlobalNPlusOneExampleTest.java)
@@ -548,25 +538,20 @@ class GlobalNPlusOneExampleTest {
 | 값을 바인딩하지 않는 쿼리 | 값이 SQL 문자열에 들어가면 실행마다 다른 문장이 되어 한 모양으로 묶이지 않습니다 |
 | 반복되는 INSERT 나 UPDATE | SELECT 만 봅니다 |
 | 모든 행이 같은 연관을 가리키는 경우 | 영속성 컨텍스트가 한 번 읽고 나머지는 메모리에서 주므로 DB 까지 반복이 가지 않습니다 |
+| 행마다 다른 줄에서 읽는 경우 | 행마다 `if` 의 다른 갈래를 타고 갈래마다 한 번씩만 읽으면, 반복한 자리가 없습니다 |
 | 다른 스레드에서 실행된 쿼리 | `query-counter.other-threads.enabled` 를 켜지 않으면 기록되지 않습니다. 이 검사가 아니라 카운팅 자체의 성질입니다 |
 
-반대 방향도 있습니다. 판정 기준이 "같은 SELECT, 다른 파라미터 값" 이라, 코드에 N+1 이 없는데도
-정확히 그 모양을 만드는 테스트가 세 종류 있습니다. 다른 것과 똑같이 보고되며, 목록을 정리하는
-동안 `fail: false` 로 두는 이유가 그것입니다.
+반대 방향도 있습니다. 코드에 N+1 이 없는데도 한 자리에서 SELECT 를 반복하는 테스트가 있습니다.
+다른 것과 똑같이 보고되며, 목록을 정리하는 동안 `fail: false` 로 두는 이유가 그것입니다.
 
-| 보고되지만 N+1 이 아닌 것 | 테스트가 하는 일 | 보고가 어떻게 보이나 |
-|---|---|---|
-| 긍정과 부정 두 경우를 한 테스트에서 확인 | `findByLastName("Davis")` 뒤에 `findByLastName("Daviss")` 를 불러 두 건과 0건을 각각 단언 | 같은 SELECT 2회, 파라미터는 테스트에 적힌 리터럴만 다르다 |
-| 페이징이나 커서를 다음 장으로 넘김 | 첫 장을 읽고 거기서 받은 커서로 다음 장을 읽는다 | 같은 SELECT, 오프셋이나 커서 값만 다르다 |
-| 같은 연산을 순차로 여러 번 호출 (라이프사이클) | 같은 레코드를 생성, 수정, 삭제하며 단계마다 id 로 다시 읽는다 | 같은 id 조회 SELECT 가 단계마다 한 번, 사이에 쓰기가 낀다 |
+| 보고되지만 N+1 이 아닌 것 | 왜 같은 자리로 보이나 |
+|---|---|
+| 반복문으로 다음 장을 계속 읽는 테스트 | 모든 장을 같은 줄이 읽고, 오프셋이나 커서 값만 다릅니다 |
+| `assertThat(find(1)).isNotEqualTo(find(2))` 처럼 한 줄에 두 번 부르는 것 | 자리는 줄 번호로 가릅니다 |
+| `query-counter.other-threads.enabled` 를 켜고 같은 HTTP 요청을 두 줄에서 한 번씩 보내는 것 | 둘 다 서버의 스레드가 처리하고, 그 스레드의 스택에는 테스트의 줄이 없습니다 |
 
-얼마나 자주 나는지는 프로젝트가 아니라 스위트가 어떻게 쓰였는지에 달렸습니다. 이 검사를 켜고
-공개 스위트 넷에서 재 보니, 컬렉션을 읽고 연관을 만지는 저장소·서비스 테스트 스위트는 46건 중
-4건이 이런 경우였고(나머지는 진짜 N+1), 서비스 시나리오 테스트 스위트는 9건 중 8건, 긍정·부정
-두 경우와 페이징을 확인하는 저장소 테스트 스위트는 25건 중 25건이었습니다. 실행 횟수로도, 반복이
-테스트의 첫 쿼리인지로도 진짜와 갈리지 않아 이 검사는 가르려 하지 않습니다. 보고를 테스트와
-대조해 읽으십시오. N+1 은 앞선 쿼리가 돌려준 행마다 한 번씩 반복되고, 파라미터 값이 그 행들의
-id 입니다.
+`at` 줄을 보면 가르기 쉽습니다. N+1 은 테스트 대상 코드 안에서 반복되고, 파라미터 값이 앞선 쿼리가
+돌려준 행들의 id 입니다. 위의 경우들은 값이 테스트에서 옵니다.
 
 정확한 숫자가 중요한 자리에는 이 검사보다 손으로 적은 어서션이 여전히 낫습니다.
 
