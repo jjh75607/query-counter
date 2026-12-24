@@ -39,13 +39,13 @@ class QueryCountVerifier {
     }
 
     /**
-     * 기록된 쿼리가 하나도 없는데 검증이 실패했을 때 덧붙이는 안내입니다.
-     *
-     * <p>대개 {@code query-counter.enabled=true}를 설정하지 않아 DataSource가 감싸지지 않은
-     * 경우입니다. 원인을 알기 어려운 실패라 힌트를 남깁니다.
+     * 기록이 0건인 채 검증이 실패했을 때 덧붙이는 안내다. 카운팅을 안 켰거나, 쿼리가 서버
+     * 스레드에서 나간 경우다. 둘은 여기서 구별할 수 없어 함께 적는다.
      */
     static final String NO_QUERY_RECORDED_HINT =
-        "No query was recorded. Is query-counter.enabled=true set in your test configuration?";
+        "No query was recorded. Is query-counter.enabled=true set in your test configuration?\n"
+            + "If the queries run on another thread, such as a server handling an HTTP request, "
+            + "also set query-counter.other-threads.enabled=true.";
 
     void verify() {
         this.cachedQueries = QueryCountContext.getQueries();

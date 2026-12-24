@@ -27,6 +27,19 @@ class NoQueryRecordedHintTest {
             .hasMessageContaining("query-counter.enabled=true");
     }
 
+    @DisplayName("기록된 쿼리가 없어 검증이 실패하면 다른 스레드의 쿼리를 세는 설정도 함께 알려준다")
+    @Test
+    void hintMentionsOtherThreads() {
+        // given - 쿼리가 서버 스레드에서만 나가면 테스트에는 하나도 안 보인다
+
+        // when, then
+        assertThatThrownBy(() -> QueryCounterAssertion.assertCounts()
+            .select(1)
+            .verify())
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("query-counter.other-threads.enabled=true");
+    }
+
     @DisplayName("쿼리가 기록되었는데 검증이 실패하면 활성화 안내는 나오지 않는다")
     @Test
     void hintIsNotAppendedWhenQueryWasRecorded() {
