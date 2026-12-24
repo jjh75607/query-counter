@@ -374,6 +374,7 @@ usual cause is a missing setting:
 
 ```text
 No query was recorded. Is query-counter.enabled=true set in your test configuration?
+If the queries run on another thread, such as a server handling an HTTP request, also set query-counter.other-threads.enabled=true.
 ```
 
 ## Settings
