@@ -73,7 +73,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.jjh75607:query-counter:0.5.0")
+    testImplementation("io.github.jjh75607:query-counter:0.6.1")
 }
 ```
 

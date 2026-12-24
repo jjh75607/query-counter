@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-24
+
 ### Fixed
 
 - **`query-counter.other-threads.enabled` 가 Spring 테스트에서 실제로 동작합니다.** `0.4.0` 에서 이
