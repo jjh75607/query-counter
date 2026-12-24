@@ -2,7 +2,7 @@
 
 `CLAUDE.md` 에서 빼낸 문서다. 세션마다 읽히지 않으므로 **릴리스할 때 여기를 연다.**
 
-설치 좌표는 `io.github.jjh75607:query-counter:0.5.0` 이다. `0.1.0` 이하는 Central 에 없다.
+설치 좌표는 `io.github.jjh75607:query-counter` 이고 최신 버전은 `build.gradle` 의 `version` 이다. `0.1.0` 이하는 Central 에 없다.
 JitPack 으로 내던 시절의 것이고 2026-08-13 에 그 경로를 접었다. 근거는 태그 7개 중 JitPack 이
 빌드한 것이 둘뿐이었다는 것이다. JitPack 은 요청받을 때만 빌드하므로 나머지는 아무도 받아간
 적이 없다는 뜻이다. 쓰는 사람이 없는데 배포 경로가 둘이면 서명 설정과 문서와 검증이 모두
@@ -10,7 +10,8 @@ JitPack 으로 내던 시절의 것이고 2026-08-13 에 그 경로를 접었다
 
 절차는 이렇다.
 
-1. `build.gradle` 의 `version` 을 올리고 `CHANGELOG.md` 를 정리한다
+1. `build.gradle` 의 `version` 을 올리고 `CHANGELOG.md` 를 정리한다. README 두 벌의 설치 예시
+   버전도 함께 올린다. `0.6.0` 에서 빠뜨려 `0.5.0` 을 안내한 채 넉 달을 갔다
 2. 태그와 GitHub 릴리스를 만든다. 제목은 태그와 정확히 같게 쓴다 (`v0.2.0`. `v.0.2.0` 처럼
    점이 끼지 않게)
 3. `release.yml` 이 자동으로 돌아 서명한 아티팩트를 Central 에 올린다. 태그와
