@@ -52,7 +52,7 @@ class QueryGrowthExampleTest {
             () -> memberRepository.findAllLazily().forEach(member -> member.getTeam().getName())))
             .isInstanceOf(AssertionError.class)
             .hasMessageContaining("3 with 2 rows added, 10 with 9 rows added")
-            .hasMessageContaining("2 -> 9 executions")
+            .hasMessageContaining("2 -> 9 executions\n    at QueryGrowthExampleTest.lazyLoadingGrowsWithData:")
             .hasMessageContaining("from team");
     }
 

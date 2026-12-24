@@ -45,18 +45,12 @@ public final class NPlusOneWatch {
         }
 
         String message = TestContextHolder.getContextInfo()
-            + NPlusOneDetector.format(findings, headline(check, findings.size()));
+            + NPlusOneDetector.format(findings, check == NPlusOneCheck.FAIL ? "N+1 check failed" : "N+1 detected");
 
         if (check == NPlusOneCheck.FAIL) {
             throw new AssertionError(message);
         }
         log.warn("{}", message);
-    }
-
-    private static String headline(NPlusOneCheck check, int findingCount) {
-        String verb = check == NPlusOneCheck.FAIL ? "N+1 check failed" : "N+1 detected";
-        return String.format("%s: %d query %s ran with different parameter values",
-            verb, findingCount, findingCount == 1 ? "shape" : "shapes");
     }
 
 }

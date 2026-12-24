@@ -69,10 +69,10 @@ public final class QueryGrowthAssertion {
         takeRecorded();
 
         addRows(addRow, 0, SMALL);
-        Map<String, Integer> small = runAndCountSelects(action);
+        Map<Origin, Integer> small = runAndCountSelects(action);
 
         addRows(addRow, SMALL, LARGE);
-        Map<String, Integer> large = runAndCountSelects(action);
+        Map<Origin, Integer> large = runAndCountSelects(action);
 
         if (large.isEmpty()) {
             throw failure(String.format("Nothing to compare: no SELECT ran with %d rows added (%d ran with %d).%n"
@@ -108,16 +108,20 @@ public final class QueryGrowthAssertion {
     }
 
     @SneakyThrows
-    private static Map<String, Integer> runAndCountSelects(Executable action) {
+    private static Map<Origin, Integer> runAndCountSelects(Executable action) {
         action.execute();
 
-        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<Origin, Integer> counts = new LinkedHashMap<>();
         for (QueryInfo query : takeRecorded()) {
             if (query.getQueryType() == QueryType.SELECT) {
-                counts.merge(query.getQuery(), 1, Integer::sum);
+                counts.merge(new Origin(query.getQuery(), query.getCallSite()), 1, Integer::sum);
             }
         }
         return counts;
+    }
+
+    // callSite 는 모르면 null 이다.
+    private record Origin(String sql, String callSite) {
     }
 
     // 버리지 않고 구간으로 남긴다. 버리면 테스트 전체를 보는 상한, 보고, 전역 N+1 검사가 못 본다.
@@ -128,20 +132,24 @@ public final class QueryGrowthAssertion {
         return recorded;
     }
 
-    private static String describeGrowth(Map<String, Integer> small, Map<String, Integer> large) {
+    private static String describeGrowth(Map<Origin, Integer> small, Map<Origin, Integer> large) {
         StringBuilder sb = new StringBuilder(String.format(
             "SELECT count grew with the data: %d with %d rows added, %d with %d rows added",
             total(small), SMALL, total(large), LARGE));
 
-        List<String> grown = large.keySet().stream()
-            .filter(sql -> growth(sql, small, large) > 0)
-            .sorted(Comparator.comparingInt((String sql) -> growth(sql, small, large)).reversed())
+        List<Origin> grown = large.keySet().stream()
+            .filter(origin -> growth(origin, small, large) > 0)
+            .sorted(Comparator.comparingInt((Origin origin) -> growth(origin, small, large)).reversed())
             .toList();
         int reportCount = Math.min(grown.size(), MAX_QUERIES_TO_REPORT);
         for (int i = 0; i < reportCount; i++) {
-            String sql = grown.get(i);
-            sb.append(String.format("%n[%d] %d -> %d executions%n    SQL: %s",
-                i + 1, small.getOrDefault(sql, 0), large.get(sql), sql));
+            Origin origin = grown.get(i);
+            sb.append(String.format("%n[%d] %d -> %d executions%s%n    SQL: %s",
+                i + 1,
+                small.getOrDefault(origin, 0),
+                large.get(origin),
+                origin.callSite() == null ? "" : "\n    at " + origin.callSite(),
+                origin.sql()));
         }
         if (grown.size() > MAX_QUERIES_TO_REPORT) {
             sb.append(String.format("%n... and %d more", grown.size() - MAX_QUERIES_TO_REPORT));
@@ -149,11 +157,11 @@ public final class QueryGrowthAssertion {
         return sb.toString();
     }
 
-    private static int growth(String sql, Map<String, Integer> small, Map<String, Integer> large) {
-        return large.get(sql) - small.getOrDefault(sql, 0);
+    private static int growth(Origin origin, Map<Origin, Integer> small, Map<Origin, Integer> large) {
+        return large.get(origin) - small.getOrDefault(origin, 0);
     }
 
-    private static int total(Map<String, Integer> counts) {
+    private static int total(Map<Origin, Integer> counts) {
         return counts.values().stream().mapToInt(Integer::intValue).sum();
     }
 

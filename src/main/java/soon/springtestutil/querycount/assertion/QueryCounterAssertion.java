@@ -124,7 +124,12 @@ public class QueryCounterAssertion {
 
     /**
      * Fails when the same SELECT was executed more than once with different parameter
-     * values. That is the shape of an N+1 problem: one query per parent row.
+     * values from the same place in the code. That is the shape of an N+1 problem: one query
+     * per parent row.
+     *
+     * <p>The same place means the same call stack once library frames are removed. A test that
+     * calls one finder on two separate lines is not reported. The failure message names the
+     * place. When it is not known, queries are grouped by their SQL alone.
      *
      * <p>Repeating a SELECT with the <em>same</em> parameter values is not reported,
      * because that is a duplicate read rather than an N+1.

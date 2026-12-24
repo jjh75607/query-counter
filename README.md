@@ -25,8 +25,9 @@ QueryCounterAssertion.assertCounts()
 
 ## What it prevents
 
-- **A fixed N+1 coming back.** `noNPlusOne()` fails when the same SELECT runs with different
-  parameter values. You do not need to know how much test data there is.
+- **A fixed N+1 coming back.** `noNPlusOne()` fails when one place in the code repeats the
+  same SELECT with different parameter values, and names that place. You do not need to know how
+  much test data there is.
 - **A query count creeping up unnoticed.** `select(3)` fails the build the moment it becomes 5,
   and lists the statements that ran.
 - **A slow query slipping in.** `maxExecutionTimeMs(100)` fails when a single statement crosses it.
@@ -47,7 +48,8 @@ expression. And nothing is recorded until `query-counter.enabled=true` is set, s
 dependency cannot change how existing tests behave.
 
 QuickPerf reaches well beyond SQL, into JVM heap measurement among other things, so pick it up when
-you want that range. The N+1 rule below follows how QuickPerf defines an N+1.
+you want that range. The N+1 rule below started from how QuickPerf defines an N+1,
+and adds that the repeats must come from the same place in the code.
 
 ## Requirements
 
@@ -168,7 +170,7 @@ so it does not happen on every save. No table is involved, so `forTable` leaves 
 | `delete(long expected)` | Expected number of DELETE statements |
 | `others(long expected)` | Expected number of any other statements |
 | `maxExecutionTimeMs(long ms)` | Fail if a single query takes longer than this |
-| `noNPlusOne()` | Fail if the same SELECT ran with different parameter values |
+| `noNPlusOne()` | Fail if one place in the code ran the same SELECT with different parameter values |
 | `verify()` | Run the assertions now. Optional, since unverified assertions are checked after the test |
 
 Expected values are `long`, so expressions work as well as constants. When the expected number of
@@ -189,8 +191,8 @@ QueryCounterAssertion.assertCounts()
 
 A plain number stays an exact match, so `select(3)` and `select(exactly(3))` are the same.
 
-**Catching N+1.** `noNPlusOne()` fails when one SELECT shape was executed more than once with
-different parameter values. That is the shape of an N+1: one query per parent row.
+**Catching N+1.** `noNPlusOne()` fails when one place in the code executed the same SELECT more
+than once with different parameter values. That is the shape of an N+1: one query per parent row.
 
 ```java
 QueryCounterAssertion.assertCounts()
@@ -207,26 +209,9 @@ There is no threshold: a single repetition with differing values fails. Use `sel
 when you want to allow a number of queries instead. When `forTables` is set, only queries against
 those tables are considered.
 
-**What this rule also catches.** The rule is "same SELECT shape, different parameter values", and
-some test styles produce that without an N+1 being present. Running the check across four public
-test suites, 38 of the 83 reported query shapes were of that kind. Which ones you see depends far
-more on how the suite is written than on the code under test: one suite reported 4 out of 46, and
-another reported all of its 25.
-
-| Test style | What the report looks like | Example |
-|---|---|---|
-| One test asserts a match and a miss | The finder runs twice with different arguments | `findByLastName("Davis")` then `findByLastName("Daviss")` |
-| One test walks through pages | The same query runs with the next cursor or offset | reading page 1, then page 2 |
-| One test drives a lifecycle | Create, update and delete each re-read the same row by id | `register(...)` called three times in a row |
-
-None of these can be separated from a real N+1 by the number of repetitions. A genuine lazy-load
-N+1 can run only twice when the test touches two parents, and a repeated finder call can run seven
-times. Read the reported SQL and parameters before changing code: a real N+1 takes its parameters
-from the rows of the query that ran just before it, while the cases above take them from the test.
-
-`noNPlusOne()` applies to one test you chose, so this is mostly a concern for the suite-wide
-`query-counter.n-plus-one.enabled`. It only warns until `query-counter.n-plus-one.fail` is set, so
-turn `fail` on after you have looked through what the warnings say.
+**What counts as the same place.** The whole call stack, once the frames of Spring, Hibernate and
+other libraries are removed. A finder called once on each of two lines of a test comes from two
+places and is not reported. The same finder called in a loop comes from one place and is.
 
 ### Checking that queries do not grow with the data
 
@@ -249,11 +234,12 @@ The first argument adds **one** row. It is called with 0 and 1 before the first 
 before the second, so `"member" + i` never collides with a unique column. Rows are added on top of
 each other and are not deleted, so a test without a transaction has to clean up after itself.
 
-With the team left lazy, the same test fails and names the statement that grew:
+With the team left lazy, the same test fails and names the statement that grew and the code that ran it:
 
 ```text
 java.lang.AssertionError: [Test: {package}.{class}#{method}] SELECT count grew with the data: 3 with 2 rows added, 10 with 9 rows added
 [1] 2 -> 9 executions
+    at MemberServiceTest.readsTeamNames:41
     SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
 ```
 
@@ -381,7 +367,7 @@ void expectationPerParameterizedCase(int memberCount) {
 
 - An `AssertionError` is thrown when the number of queries differs from what you expected.
 - An `AssertionError` is thrown when a query takes longer than `maxExecutionTimeMs`.
-- An `AssertionError` is thrown when `noNPlusOne()` finds a repeated SELECT with differing parameters.
+- An `AssertionError` is thrown when `noNPlusOne()` finds one place repeating a SELECT with differing parameters.
 - Every mismatch is reported together, so you do not fix them one at a time.
 
 ### Message format
@@ -417,13 +403,15 @@ Query execution time assertion failed: max=100ms, violations=1
 [1] 120ms > 100ms, type=SELECT, SQL: SELECT * FROM member
 ```
 
-An N+1 failure names the repeated statement and the values that differed, so you can see which
-association to fetch:
+An N+1 failure names the place that repeated, the statement and the values that differed, so you can
+see which line to change and which association to fetch. The `at` line starts from the code closest
+to the query and follows its callers up to the test:
 
 ```text
 java.lang.AssertionError: [Test: {package}.{class}#{method}]
 N+1 assertion failed: 1 query shape ran with different parameter values
 [1] 3 executions, 3 distinct parameter values
+    at MemberService.teamNames:24 < MemberServiceTest.readsTeamNames:41
     SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
     params: [1], [2], [3]
 ```
@@ -435,6 +423,7 @@ while it only warns and `N+1 check failed` once `fail` is set:
 java.lang.AssertionError: [Test: {package}.{class}#{method}]
 N+1 check failed: 1 query shape ran with different parameter values
 [1] 3 executions, 3 distinct parameter values
+    at MemberService.teamNames:24 < MemberServiceTest.readsTeamNames:41
     SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
     params: [1], [2], [3]
 ```
@@ -566,8 +555,9 @@ surface every N+1 already there, all at once. Failing all of them on the first r
 do but switch the check back off, so the order is: turn it on, read the list, work through it, then
 set `fail: true` to keep it from coming back.
 
-The rule is the same one `noNPlusOne()` uses: the same SELECT running with different parameter
-values. Repeats with identical values are duplicate reads, not an N+1, and are not reported.
+The rule is the same one `noNPlusOne()` uses: one place in the code running the same SELECT with
+different parameter values. Repeats with identical values are duplicate reads, not an N+1, and are
+not reported.
 
 Nothing is written in the test. The example below is a real test in
 [`src/test/java/soon/springtestutil/example/GlobalNPlusOneExampleTest.java`](src/test/java/soon/springtestutil/example/GlobalNPlusOneExampleTest.java),
@@ -609,26 +599,22 @@ It is a net, not a full sweep. Turning it on does not mean every N+1 in the suit
 | A query whose values are not bound | Values written into the SQL string make each execution a different statement, so they are never grouped |
 | A repeated INSERT or UPDATE | Only SELECTs are considered |
 | An association shared by every row | The persistence context reads it once and serves the rest from memory, so no repeat reaches the database |
+| Rows read from different lines | If each row takes a different branch of an `if`, and each branch reads once, no single place repeats |
 | Queries executed on another thread | Not recorded unless `query-counter.other-threads.enabled` is on. A property of the counting itself, not of this check |
 
-The other direction happens too. The rule is "same SELECT, different parameter values", and three
-kinds of test produce exactly that without any N+1 in the code. They are reported like any other
-finding, which is what `fail: false` is for while you work through the list.
+The other direction happens too. Some tests repeat a SELECT from one place without any N+1 in the
+code. They are reported like any other finding, which is what `fail: false` is for while you work
+through the list.
 
-| Reported, but not an N+1 | What the test does | What the finding looks like |
-|---|---|---|
-| Positive and negative case in one test | `findByLastName("Davis")` then `findByLastName("Daviss")`, asserting two rows and then none | The same SELECT, 2 executions, parameters differ only by the literal the test typed |
-| Paging or cursor walk | Reads the first page, then the next page with the cursor from the first | The same SELECT with the page offset or cursor value as the only difference |
-| The same operation called several times (lifecycle) | Create, update, then delete the same record, each step re-reading it by id | The same SELECT by id, once per step, with writes in between |
+| Reported, but not an N+1 | Why it looks like one place |
+|---|---|
+| A test that reads page after page in a loop | Every page is read by the same line, with the offset or cursor as the only difference |
+| Two calls written on one line, such as `assertThat(find(1)).isNotEqualTo(find(2))` | A place is told apart by its line number |
+| The same HTTP request sent once on each of two lines, with `query-counter.other-threads.enabled` on | The server handles both on its own thread, and that thread's stack does not contain the lines of the test |
 
-How often this happens depends on how the suite is written, not on the project. Measured on four
-public suites with this check turned on: a suite of repository and service tests that read collections
-and touch associations had 4 such findings out of 46 (the rest were real N+1s); a suite of service
-scenario tests had 8 of 9; a suite of repository tests that check the positive and negative case and
-page through results had 25 of 25. Neither the execution count nor whether the repeat is the first
-query of the test separates these from the real ones, so the check does not try to. Read the
-finding against the test: an N+1 repeats a query once per row that an earlier query returned, and
-the parameter values are those rows' ids.
+The `at` line helps tell these apart. In an N+1 the repeat is in the code under test, and the
+parameter values are the ids of rows that an earlier query returned. In the cases above the values
+come from the test.
 
 Where an exact number matters, an assertion written by hand still says it better than this check
 does.
