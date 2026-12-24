@@ -222,15 +222,8 @@ class QueryCountVerifier {
 
         List<NPlusOneDetector.Finding> findings = NPlusOneDetector.detect(target);
         if (!findings.isEmpty()) {
-            errors.add(formatNPlusOneError(findings));
+            errors.add(NPlusOneDetector.format(findings, "N+1 assertion failed"));
         }
-    }
-
-    private String formatNPlusOneError(List<NPlusOneDetector.Finding> findings) {
-        String headline = String.format(
-            "N+1 assertion failed: %d query %s ran with different parameter values",
-            findings.size(), findings.size() == 1 ? "shape" : "shapes");
-        return NPlusOneDetector.format(findings, headline);
     }
 
     private String formatExecutionTimeError(List<QueryInfo> violations, long maxTime, String tableName) {

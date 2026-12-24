@@ -120,10 +120,11 @@ class QueryCounterExampleTest {
         // when - 회원을 읽고 각자의 팀 이름을 꺼낸다
         memberRepository.findAllLazily().forEach(member -> member.getTeam().getName());
 
-        // then - 기대 쿼리 수를 손으로 계산하지 않아도 된다
+        // then - 기대 쿼리 수를 손으로 계산하지 않아도 되고, 팀을 읽은 줄이 메시지에 나온다
         assertThatThrownBy(() -> QueryCounterAssertion.assertCounts().noNPlusOne().verify())
             .isInstanceOf(AssertionError.class)
-            .hasMessageContaining("N+1 assertion failed");
+            .hasMessageContaining("N+1 assertion failed")
+            .hasMessageContaining("at QueryCounterExampleTest.noNPlusOneDetectsLazyLoading:");
     }
 
     @DisplayName("join fetch 로 N+1 을 없애면 noNPlusOne 이 통과한다")
