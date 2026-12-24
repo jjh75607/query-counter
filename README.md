@@ -228,6 +228,62 @@ from the rows of the query that ran just before it, while the cases above take t
 `query-counter.n-plus-one.enabled`. It only warns until `query-counter.n-plus-one.fail` is set, so
 turn `fail` on after you have looked through what the warnings say.
 
+### Checking that queries do not grow with the data
+
+`QueryGrowthAssertion` runs the same code twice, with 2 rows and then with 9, and fails when the
+second run issues more SELECTs. No expected number is written, and one test covers what an N+1 is:
+more rows, more queries.
+
+```java
+import static soon.springtestutil.querycount.assertion.QueryGrowthAssertion.assertSelectsStayConstant;
+
+@Test
+void joinFetchStaysConstant() {
+    assertSelectsStayConstant(
+        i -> saveMemberInOwnTeam(i),
+        () -> memberRepository.findAllWithTeam().forEach(member -> member.getTeam().getName()));
+}
+```
+
+The first argument adds **one** row. It is called with 0 and 1 before the first run and with 2 to 8
+before the second, so `"member" + i` never collides with a unique column. Rows are added on top of
+each other and are not deleted, so a test without a transaction has to clean up after itself.
+
+With the team left lazy, the same test fails and names the statement that grew:
+
+```text
+java.lang.AssertionError: [Test: {package}.{class}#{method}] SELECT count grew with the data: 3 with 2 rows added, 10 with 9 rows added
+[1] 2 -> 9 executions
+    SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
+```
+
+**No `flush()` or `clear()` is needed.** In a `@Transactional` test the entities just saved stay in
+the persistence context, lazy loading never reaches the database, and an N+1 passes unnoticed. The
+assertion flushes and clears it before each run. Entities the test still holds are detached after
+that, so load a shared parent inside the first argument rather than changing one created outside.
+
+It also fails when there was nothing to compare: the first argument wrote nothing to the database,
+or the code under test ran no SELECT against the 9 rows.
+
+Some N+1s do not grow here, so the assertion passes:
+
+| Passes with an N+1 in the code | What to do |
+|---|---|
+| Every row points at the same association, which is read once | Give each row its own, as `saveMemberInOwnTeam` does |
+| The query does not return the added rows, because of a filter, a page of 2 or fewer, or a server thread that cannot see the uncommitted rows of a `@Transactional` test | Make the added rows match, and commit them when the test sends a real HTTP request |
+| The lazy association is never touched inside the second argument | Touch it there, or call the layer that builds the response |
+| The query per row is an INSERT, UPDATE or DELETE | Only SELECTs are compared |
+
+The other direction happens with a page size of 3 to 9. Spring Data skips the count query while the
+page is not full, so it shows up only in the second run and the assertion fails. Use a page size of
+10 or more in that test.
+
+Queries from both runs and from adding the rows still count toward `max-queries.per-test` and the
+suite-wide N+1 check.
+
+The example is a real test in
+[`src/test/java/soon/springtestutil/example/QueryGrowthExampleTest.java`](src/test/java/soon/springtestutil/example/QueryGrowthExampleTest.java).
+
 ### Examples
 
 Each example below is a real test in

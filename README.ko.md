@@ -208,6 +208,62 @@ JDBC 배치로 나간 문장도 왕복이 한 번이라 대상이 아닙니다.
 임계값은 없습니다. 값이 다른 반복이 하나라도 있으면 실패입니다. 몇 번까지 허용하고 싶으면
 `select(atMost(n))` 을 쓰시면 됩니다. `forTables` 를 지정하면 그 테이블의 쿼리만 봅니다.
 
+### 데이터를 늘려도 쿼리가 늘지 않는지 보기
+
+`QueryGrowthAssertion` 은 같은 코드를 데이터 2건으로 한 번, 9건으로 한 번 돌리고, 두 번째에 SELECT 가
+더 나가면 실패시킵니다. 기대 숫자를 적지 않습니다. 데이터가 늘면 쿼리도 느는 것, 곧 N+1 의 뜻을 그대로
+확인합니다.
+
+```java
+import static soon.springtestutil.querycount.assertion.QueryGrowthAssertion.assertSelectsStayConstant;
+
+@Test
+void joinFetchStaysConstant() {
+    assertSelectsStayConstant(
+        i -> saveMemberInOwnTeam(i),
+        () -> memberRepository.findAllWithTeam().forEach(member -> member.getTeam().getName()));
+}
+```
+
+첫 번째 인자는 데이터를 **한 건** 더합니다. 처음 돌리기 전에 0과 1로, 두 번째 돌리기 전에 2부터 8까지로
+불리므로 `"회원" + i` 처럼 쓰면 유니크 컬럼에서 겹치지 않습니다. 앞의 데이터를 지우지 않고 더하기만
+하므로, 트랜잭션이 없는 테스트는 끝나고 직접 지워야 합니다.
+
+팀을 지연 로딩으로 두면 같은 테스트가 실패하고 어떤 쿼리가 늘었는지 나옵니다.
+
+```text
+java.lang.AssertionError: [Test: {패키지}.{클래스}#{메서드}] SELECT count grew with the data: 3 with 2 rows added, 10 with 9 rows added
+[1] 2 -> 9 executions
+    SQL: select t1_0.id,t1_0.name from team t1_0 where t1_0.id=?
+```
+
+**`flush()` 와 `clear()` 를 부르지 않아도 됩니다.** `@Transactional` 테스트에서는 방금 저장한 엔티티가
+영속성 컨텍스트에 남아 지연 로딩이 DB 로 나가지 않고, N+1 이 있어도 모르고 통과합니다. 이 어서션은 매번
+돌리기 전에 직접 flush 하고 비웁니다. 그 뒤로 테스트가 들고 있던 엔티티는 분리된 상태가 되므로, 여러
+데이터가 함께 쓰는 부모는 밖에서 만든 것을 고치지 말고 첫 번째 인자 안에서 다시 읽어야 합니다.
+
+비교할 것이 없었을 때도 실패합니다. 첫 번째 인자가 DB 에 아무것도 쓰지 않았거나, 데이터가 9건일 때
+검증 대상이 SELECT 를 하나도 내보내지 않은 경우입니다.
+
+N+1 이 있어도 여기서는 늘지 않아 통과하는 경우가 있습니다.
+
+| N+1 이 있는데 통과하는 경우 | 어떻게 하나 |
+|---|---|
+| 모든 데이터가 같은 연관을 가리켜 한 번만 읽힌다 | `saveMemberInOwnTeam` 처럼 데이터마다 따로 만듭니다 |
+| 조회가 더한 데이터를 돌려주지 않는다. 조건에 안 맞거나, 페이지 크기가 2 이하이거나, `@Transactional` 테스트의 커밋 안 된 데이터를 서버 스레드가 못 보는 경우다 | 더한 데이터가 조회되게 만들고, 실제 HTTP 요청을 보내는 테스트는 데이터를 커밋합니다 |
+| 두 번째 인자 안에서 지연 로딩 연관을 건드리지 않는다 | 그 안에서 건드리거나, 응답을 만드는 계층을 부릅니다 |
+| 데이터마다 나가는 쿼리가 INSERT, UPDATE, DELETE 다 | SELECT 만 비교합니다 |
+
+반대로 페이지 크기가 3에서 9 사이면 N+1 이 없어도 실패합니다. Spring Data 는 페이지가 덜 찼을 때 count
+쿼리를 생략하므로 두 번째에만 그 쿼리가 나갑니다. 그 테스트에서는 페이지 크기를 10 이상으로 두면 됩니다.
+
+두 번 돌린 쿼리와 데이터를 만든 쿼리는 `max-queries.per-test` 와 모든 테스트에서 도는 N+1 검사에
+그대로 포함됩니다.
+
+이 예제는
+[`src/test/java/soon/springtestutil/example/QueryGrowthExampleTest.java`](src/test/java/soon/springtestutil/example/QueryGrowthExampleTest.java)
+에 있는 실제 테스트입니다.
+
 ### 예제
 
 아래 예제는 전부
