@@ -73,7 +73,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.jjh75607:query-counter:0.6.1")
+    testImplementation("io.github.jjh75607:query-counter:0.7.0")
 }
 ```
 
@@ -124,6 +124,9 @@ class MemberServiceTest {
 automatically when the test method finishes, so a forgotten `verify()` can never make a test pass
 silently. Call it when you want the failure to surface at that exact line.
 
+The exception is an assertion written inside `assertTimeoutPreemptively`. JUnit runs that block on
+another thread, which the automatic check does not see, so call `verify()` inside the block.
+
 **After `verify()`, the next assertion counts only the queries that follow.** To check several things
 about the same queries, put them in one chain: `.select(3).noNPlusOne().verify()`. The settings that
 look at a whole test (`max-queries` and the suite-wide N+1 check) still see every query.
@@ -142,6 +145,13 @@ queries issued in `@BeforeEach` or in the `given` block are included. Call
 once no matter how many were stacked, because that is one round trip to the database. If your
 project enables `hibernate.jdbc.batch_size`, saving ten entities can produce a single INSERT
 count rather than ten. Expect round trips, not rows.
+
+This holds for a prepared statement executed with many parameter sets. Different SQL strings sent as
+one batch, as in `jdbcTemplate.batchUpdate("insert ...", "insert ...")`, are counted one by one.
+
+**Reading a sequence counts as a SELECT.** With `GenerationType.SEQUENCE`, saving an entity can add a
+`select next value for member_seq` to the count. Hibernate fetches ids in blocks of `allocationSize`,
+so it does not happen on every save. No table is involved, so `forTable` leaves it out.
 
 ## API
 

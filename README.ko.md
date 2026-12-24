@@ -74,7 +74,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.jjh75607:query-counter:0.6.1")
+    testImplementation("io.github.jjh75607:query-counter:0.7.0")
 }
 ```
 
@@ -125,6 +125,9 @@ class MemberServiceTest {
 검증되므로, `verify()`를 잊어서 테스트가 조용히 통과하는 일이 없습니다. 그 줄에서 바로 실패를
 보고 싶을 때 호출하면 됩니다.
 
+`assertTimeoutPreemptively` 안에 적은 어서션은 예외입니다. JUnit 이 그 블록을 다른 스레드에서
+돌려 자동 검증이 보지 못하므로, 블록 안에서 `verify()` 를 직접 불러야 합니다.
+
 **`verify()` 를 부른 뒤의 어서션은 그 뒤에 나간 쿼리만 셉니다.** 같은 쿼리를 두고 여러 가지를
 확인하려면 `.select(3).noNPlusOne().verify()` 처럼 한 체인에 적으면 됩니다. 테스트 전체를 보는
 설정(`max-queries` 와 모든 테스트에서 도는 N+1 검사)은 그래도 모든 쿼리를 봅니다.
@@ -142,6 +145,15 @@ Spring 테스트 컨텍스트를 띄우지 않는 테스트라면 `@ExtendWith(Q
 쌓았든 1건입니다. 데이터베이스로 나가는 왕복이 한 번이기 때문입니다. `hibernate.jdbc.batch_size`
 를 켠 프로젝트에서는 엔티티 10건을 저장해도 INSERT 카운트가 10이 아니라 1이 될 수 있습니다.
 행 수가 아니라 왕복 횟수를 기대하시면 됩니다.
+
+파라미터만 바꿔 여러 번 쌓은 prepared statement 에 해당하는 이야기입니다.
+`jdbcTemplate.batchUpdate("insert ...", "insert ...")` 처럼 서로 다른 SQL 을 묶어 보내면 SQL 마다
+1건씩 셉니다.
+
+**시퀀스 조회는 SELECT 로 셉니다.** `GenerationType.SEQUENCE` 를 쓰면 엔티티를 저장할 때
+`select next value for member_seq` 가 카운트에 더해질 수 있습니다. Hibernate 가 번호를
+`allocationSize` 만큼 묶어서 받아 오므로 저장할 때마다 나가지는 않습니다. 테이블을 읽는 것이 아니라서
+`forTable` 로 세면 빠집니다.
 
 ## API
 
