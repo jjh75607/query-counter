@@ -5,11 +5,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.context.ApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.TestContext;
 import soon.springtestutil.core.context.TestContextHolder;
 import soon.springtestutil.querycount.QueryType;
 import soon.springtestutil.querycount.assertion.QueryCounterAssertion;
+import soon.springtestutil.querycount.context.OtherThreadQueries;
 import soon.springtestutil.querycount.context.QueryCountContext;
+import soon.springtestutil.querycount.context.QueryInfo;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -129,6 +135,30 @@ class QueryCountTestExecutionListenerCallbackTest {
 
         // then
         assertThatCode(QueryCounterAssertion::verifyPending).doesNotThrowAnyException();
+    }
+
+    @DisplayName("쿼리가 전부 다른 스레드에서 나간 테스트에서도 전역 N+1 검사가 돈다")
+    @Test
+    void globalNPlusOneCheckSeesOtherThreadQueries() throws Exception {
+        // given - 같은 SELECT 를 값만 바꿔 두 번. 테스트 스레드에는 쿼리도 설정도 없다
+        String sql = "select name from team where id=?";
+        OtherThreadQueries.add(new QueryInfo(QueryType.SELECT, sql, null, List.of(List.of(1))));
+        OtherThreadQueries.add(new QueryInfo(QueryType.SELECT, sql, null, List.of(List.of(2))));
+
+        MockEnvironment environment = new MockEnvironment()
+            .withProperty("query-counter.n-plus-one.enabled", "true")
+            .withProperty("query-counter.n-plus-one.fail", "true");
+        ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+        Mockito.when(applicationContext.getEnvironment()).thenReturn(environment);
+        TestContext testContext = testContextWithException(null);
+        Mockito.when(testContext.hasApplicationContext()).thenReturn(true);
+        Mockito.when(testContext.getApplicationContext()).thenReturn(applicationContext);
+
+        // when, then
+        assertThatThrownBy(() -> listener.afterTestMethod(testContext))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("N+1 check failed")
+            .hasMessageContaining(sql);
     }
 
 }
