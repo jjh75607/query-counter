@@ -40,6 +40,8 @@ querycount/
   assertion/TableQueryAssertion     플루언트 빌더 (테이블별)
   assertion/ExpectedCount           기대값과 비교 방식(정확히 N, N 이하)을 담는 값 객체
   assertion/QueryCountVerifier      실제 비교와 오류 메시지 조립
+  assertion/QueryGrowthAssertion    같은 코드를 2건과 9건으로 돌려 SELECT 가 늘면 실패시킨다
+  assertion/PersistenceContextCleaner  위 어서션이 돌리기 전에 영속성 컨텍스트를 비운다. JPA 가 있을 때만
   extension/QueryCountTestExecutionListener  Spring 테스트용. spring.factories 로 자동 등록
   extension/QueryCountTestExtension          JUnit 확장. Spring 컨텍스트를 띄우지 않는 테스트용
 ```
@@ -83,8 +85,8 @@ querycount/
 판정할 때 `QueryCountContext.mergeOtherThreadQueries` 가 가져간다. **드레인은 판정보다
 먼저 한다.** 합치기 전에 판정하면 합친 의미가 없다.
 
-**판정하는 자리가 셋이고 셋 다 합쳐야 한다.** Spring 리스너, JUnit 확장, 그리고 테스트 안에서
-직접 부르는 `verify()` 다. 처음에는 확장에만 넣어서 보통의 Spring 테스트에서는 설정을 켜도 0건이었고,
+**판정하는 자리가 넷이고 넷 다 합쳐야 한다.** Spring 리스너, JUnit 확장, 그리고 테스트 안에서
+직접 부르는 `verify()` 와 `QueryGrowthAssertion` 이다. 처음에는 확장에만 넣어서 보통의 Spring 테스트에서는 설정을 켜도 0건이었고,
 테스트가 합치기를 손으로 불러 확인하는 바람에 세 릴리스 동안 드러나지 않았다.
 
 `OtherThreadQueries` 는 static 가변 상태다. 예전에 static 플래그가 리셋되지 않아 걷어낸 적이
@@ -237,7 +239,7 @@ PR 본문에 배경과 판단을 적으면 이슈에 같은 내용을 한 번 �
 | 메서드 안의 구현 주석 (`//`) | **한국어.** 왜 이렇게 했는지를 적는 자리다 |
 | 테스트 | **한국어.** `@DisplayName` 이 한국어라 영어 주석과 섞으면 읽기 나쁘다 |
 
-공개 API 는 `QueryCounterAssertion`, `TableQueryAssertion`, `ExpectedCount`,
+공개 API 는 `QueryCounterAssertion`, `TableQueryAssertion`, `ExpectedCount`, `QueryGrowthAssertion`,
 `QueryCountContext`, `QueryCountTestExtension`, `QueryCountTestExecutionListener`,
 `QueryCounterProperties` 다.
 

@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **데이터를 늘려도 SELECT 수가 그대로인지 검증합니다.** `QueryGrowthAssertion.assertSelectsStayConstant`
+  에 데이터를 한 건 더하는 코드와 검증할 코드를 넘기면, 2건일 때와 9건일 때를 비교해 SELECT 가 늘었으면
+  실패시키고 늘어난 SQL 과 그것을 부른 자리를 보여줍니다. 기대 숫자를 적지 않아도 됩니다.
+  `@Transactional` 테스트에서 방금 저장한 엔티티가 메모리에 남아 N+1 을 가리지 않도록 영속성
+  컨텍스트도 직접 비웁니다
+
 ### Changed
 
 - **N+1 검사가 코드의 같은 자리에서 반복된 조회만 보고합니다.** `noNPlusOne()` 과

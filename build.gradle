@@ -111,6 +111,10 @@ dependencies {
 
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
+    // 데이터를 늘려 비교하는 어서션이 영속성 컨텍스트를 비울 때만 쓴다. 발행되지 않는다.
+    compileOnly 'org.springframework:spring-orm'
+    compileOnly 'jakarta.persistence:jakarta.persistence-api'
+
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 
