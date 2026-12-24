@@ -3,6 +3,8 @@ package soon.springtestutil.example;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -74,12 +76,24 @@ class QueryGrowthExampleTest {
         }
     }
 
-    @DisplayName("크기 10 인 페이지 조회는 데이터를 늘려도 count 쿼리가 붙지 않아 통과한다")
-    @Test
-    void defaultPageSizeStaysConstant() {
+    @DisplayName("페이지가 다 차서 count 쿼리가 한 번 더 나가는 것은 늘어난 것으로 보지 않는다")
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 5, 9, 10})
+    void pageCountQueryIsNotGrowth(int pageSize) {
         assertSelectsStayConstant(
             i -> saveMemberInOwnTeam(i),
-            () -> memberRepository.findAll(PageRequest.of(0, 10)));
+            () -> memberRepository.findAll(PageRequest.of(0, pageSize)));
+    }
+
+    @DisplayName("페이지 조회에서도 지연 로딩이 데이터를 따라 늘면 실패한다")
+    @Test
+    void lazyLoadingInPageStillFails() {
+        assertThatThrownBy(() -> assertSelectsStayConstant(
+            i -> saveMemberInOwnTeam(i),
+            () -> memberRepository.findAll(PageRequest.of(0, 5)).forEach(member -> member.getTeam().getName())))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("[1] 2 -> 5 executions")
+            .hasMessageContaining("[2] 0 -> 1 executions");
     }
 
     @DisplayName("비우기 전에 flush 하므로 아직 저장되지 않은 변경이 사라지지 않는다")
