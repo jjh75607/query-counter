@@ -68,20 +68,8 @@ public class QueryCountTestExecutionListener implements TestExecutionListener {
     }
 
     /**
-     * 테스트 스레드에서 쿼리가 한 건도 안 나간 테스트의 설정을 되살립니다.
-     *
-     * <p>설정은 쿼리를 기록하는 스레드에 실려 오므로, 테스트 스레드에서 나간 쿼리가 없으면
-     * 전달되지 않습니다. 되살려야 하는 경우가 둘입니다.
-     *
-     * <ul>
-     * <li>쿼리가 정말 0건인 경우. 0건이라는 사실 자체가 보고를 켠 사용자가 물은 답입니다.
-     *     되살리지 않으면 쿼리가 0건인 것과 계측이 안 붙은 것을 구별할 수 없습니다.
-     * <li>쿼리가 전부 다른 스레드에서 나간 경우. 쿼리는 합쳐졌는데 설정은 그 스레드에
-     *     남아 있어, 되살리지 않으면 N+1 검사가 꺼진 것으로 읽힙니다.
-     * </ul>
-     *
-     * <p>컨텍스트 로딩을 강제하지 않으려고 <b>이미 떠 있는 컨텍스트만</b> 읽습니다. 컨텍스트가
-     * 없다는 것은 DataSource 도 없다는 뜻이라 보고할 것도 없습니다.
+     * 되살리지 않으면 0건 보고가 사라지고, 쿼리가 전부 다른 스레드에서 나간 테스트는 N+1 검사가
+     * 꺼진 것으로 읽힌다. 로딩을 강제하지 않으려고 <b>이미 떠 있는 컨텍스트만</b> 읽는다.
      */
     private void recoverSettingsIfNoQueryRan(TestContext testContext) {
         boolean limitArrived = QueryCountContext.getQueryLimit().isActive();
