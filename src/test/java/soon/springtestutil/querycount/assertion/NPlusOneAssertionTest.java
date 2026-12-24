@@ -56,6 +56,31 @@ class NPlusOneAssertionTest {
             .doesNotThrowAnyException();
     }
 
+    @DisplayName("BINARY(16) 으로 저장한 UUID 처럼 바이트 배열로 바인딩된 값도 내용이 같으면 N+1 이 아니다")
+    @Test
+    void passesWhenByteArrayParametersHaveSameContent() {
+        // given - 실행할 때마다 배열은 새로 만들어진다
+        addSelectWithParam(SELECT_TEAM, new byte[]{1, 2});
+        addSelectWithParam(SELECT_TEAM, new byte[]{1, 2});
+
+        // expected
+        assertThatCode(() -> QueryCounterAssertion.assertCounts().noNPlusOne().verify())
+            .doesNotThrowAnyException();
+    }
+
+    @DisplayName("바이트 배열의 내용이 다르면 N+1 로 잡고 값을 16진수로 보여준다")
+    @Test
+    void failsWithReadableValuesWhenByteArrayParametersDiffer() {
+        // given
+        addSelectWithParam(SELECT_TEAM, new byte[]{1, 2});
+        addSelectWithParam(SELECT_TEAM, new byte[]{1, (byte) 0xff});
+
+        // expected
+        assertThatThrownBy(() -> QueryCounterAssertion.assertCounts().noNPlusOne().verify())
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("params: [0x0102], [0x01ff]");
+    }
+
     @DisplayName("SELECT 가 한 번만 실행되면 N+1 이 아니다")
     @Test
     void passesWhenSelectRunsOnce() {
