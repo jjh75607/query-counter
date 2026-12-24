@@ -80,15 +80,24 @@ public class QueryCountListener implements QueryExecutionListener {
         List<List<Object>> parameters
     ) {
         if (collectOtherThreads && !TestContextHolder.isInTest()) {
-            OtherThreadQueries.add(new soon.springtestutil.querycount.context.QueryInfo(
-                queryType, sql, elapsedMs, parameters));
+            OtherThreadQueries.add(recordOf(queryType, sql, elapsedMs, parameters));
             return;
         }
         if (!TestContextHolder.isInTest() && QueryCountContext.recordedCount() >= UNCOLLECTED_CAP) {
             warnAboutUncollected();
             return;
         }
-        QueryCountContext.addQuery(queryType, sql, elapsedMs, parameters);
+        QueryCountContext.addQuery(recordOf(queryType, sql, elapsedMs, parameters));
+    }
+
+    private static soon.springtestutil.querycount.context.QueryInfo recordOf(
+        QueryType queryType,
+        String sql,
+        Long elapsedMs,
+        List<List<Object>> parameters
+    ) {
+        return new soon.springtestutil.querycount.context.QueryInfo(
+            queryType, sql, elapsedMs, parameters, CallSiteFinder.find());
     }
 
     /**

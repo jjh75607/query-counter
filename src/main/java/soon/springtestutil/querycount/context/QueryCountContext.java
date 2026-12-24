@@ -57,6 +57,10 @@ public final class QueryCountContext {
             .add(new QueryInfo(queryType, query, executionTimeMs, parameters));
     }
 
+    public static void addQuery(QueryInfo query) {
+        queries.get().add(query);
+    }
+
     /**
      * 다른 스레드에서 모아 둔 쿼리를 이 스레드의 기록에 합칩니다.
      *
