@@ -3,6 +3,8 @@ package soon.springtestutil.querycount.assertion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import soon.springtestutil.querycount.QueryType;
 import soon.springtestutil.querycount.context.QueryCountContext;
 
@@ -113,6 +115,59 @@ class TableQueryAssertionTest {
         // expected
         QueryCounterAssertion.assertCounts()
             .forTable("member").maxExecutionTimeMs(100)
+            .verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "select * from MEMBER",
+        "select * from \"member\"",
+        "select * from `member`",
+        "select * from [member]",
+        "select * from public.member",
+        "select * from \"public\".\"member\"",
+        "select * from [dbo].[Member]"
+    })
+    @DisplayName("SQL 에 따옴표나 스키마가 붙거나 대소문자가 달라도 테이블 이름만으로 찾는다")
+    void shouldMatchTableRegardlessOfQuotingSchemaAndCase(String sql) {
+        // given
+        QueryCountContext.addQuery(QueryType.SELECT, sql, 150L);
+
+        // expected
+        assertThatThrownBy(() -> QueryCounterAssertion.assertCounts()
+            .forTable("member").select(0).maxExecutionTimeMs(100)
+            .verify())
+            .hasMessageContaining("expected 0, but was 1");
+        QueryCountContext.addQuery(QueryType.SELECT, sql);
+        assertThatThrownBy(() -> QueryCounterAssertion.assertCounts()
+            .forTables("member").select(0)
+            .verify())
+            .hasMessageContaining("expected 0, but was 1");
+    }
+
+    @Test
+    @DisplayName("스키마까지 적으면 그 스키마의 테이블만 센다")
+    void shouldCountOnlyTheGivenSchema() {
+        // given
+        QueryCountContext.addQuery(QueryType.SELECT, "select * from sales.member");
+        QueryCountContext.addQuery(QueryType.SELECT, "select * from audit.member");
+
+        // expected
+        QueryCounterAssertion.assertCounts()
+            .forTable("sales.member").select(1)
+            .forTable("member").select(2)
+            .verify();
+    }
+
+    @Test
+    @DisplayName("이름의 일부만 같은 테이블은 세지 않는다")
+    void shouldNotMatchPartialName() {
+        // given
+        QueryCountContext.addQuery(QueryType.SELECT, "select * from team_member");
+
+        // expected
+        QueryCounterAssertion.assertCounts()
+            .forTable("member").select(0)
             .verify();
     }
 

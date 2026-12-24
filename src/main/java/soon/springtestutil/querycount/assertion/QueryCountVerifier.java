@@ -98,7 +98,7 @@ class QueryCountVerifier {
     private List<QueryInfo> queriesOfType(QueryType type, String tableName) {
         return cachedQueries.stream()
             .filter(q -> q.getQueryType() == type)
-            .filter(q -> tableName != null ? q.getTableNames().contains(tableName) : matchesTableFilter(q))
+            .filter(q -> tableName != null ? q.isOnTable(tableName) : matchesTableFilter(q))
             .toList();
     }
 
@@ -146,7 +146,7 @@ class QueryCountVerifier {
         Map<QueryType, ExpectedCount> expected = assertion.getExpectedCounts();
 
         EnumMap<QueryType, Long> actualCounts = cachedQueries.stream()
-            .filter(q -> q.getTableNames().contains(tableName))
+            .filter(q -> q.isOnTable(tableName))
             .collect(Collectors.groupingBy(
                 QueryInfo::getQueryType,
                 () -> new EnumMap<>(QueryType.class),
@@ -199,7 +199,7 @@ class QueryCountVerifier {
                 : tableAssertion.getExpectedCounts().keySet();
 
             List<QueryInfo> violations = cachedQueries.stream()
-                .filter(q -> q.getTableNames().contains(tableName))
+                .filter(q -> q.isOnTable(tableName))
                 .filter(q -> types == null || types.contains(q.getQueryType()))
                 .filter(q -> q.getExecutionTimeMs() != null && q.getExecutionTimeMs() > tableMaxTime)
                 .toList();
@@ -297,7 +297,7 @@ class QueryCountVerifier {
      * 쿼리가 필터링 대상 테이블과 공통 테이블을 가지는지 확인
      */
     private boolean hasTableOverlap(QueryInfo queryInfo) {
-        return queryInfo.getTableNames().stream().anyMatch(tableNames::contains);
+        return tableNames.stream().anyMatch(queryInfo::isOnTable);
     }
 
 }
