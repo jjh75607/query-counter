@@ -78,6 +78,45 @@ class QueryGrowthAssertionTest {
         assertThat(rows).containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8);
     }
 
+    @DisplayName("데이터가 많을 때만 한 번 나간 조회가 하나뿐이면 늘어난 것으로 보지 않는다")
+    @Test
+    void singleExtraSelectShouldPass() {
+        // when, then
+        assertThatCode(() -> assertSelectsStayConstant(this::addRow, () -> {
+            select("select * from member limit 5");
+            if (rows.size() >= 5) {
+                select("select count(*) from member");
+            }
+        }))
+            .doesNotThrowAnyException();
+    }
+
+    @DisplayName("데이터가 많을 때만 나간 조회가 하나여도 두 번 이상 나갔으면 실패한다")
+    @Test
+    void repeatedNewSelectShouldFail() {
+        // when, then
+        assertThatThrownBy(() -> assertSelectsStayConstant(this::addRow, () -> {
+            select("select * from member");
+            rows.stream().skip(7).forEach(row -> select("select * from team where id=?"));
+        }))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("[1] 0 -> 2 executions");
+    }
+
+    @DisplayName("IN 에 넣는 값의 개수만 달라진 조회는 같은 조회로 본다")
+    @Test
+    void inListLengthShouldBeIgnored() {
+        // when, then - 묶어 읽게 고친 페이지 조회다. 따로 보면 count 쿼리와 겹쳐 둘이 늘어난 것이 된다
+        assertThatCode(() -> assertSelectsStayConstant(this::addRow, () -> {
+            select("select * from member limit 5");
+            select("select * from team where id in (" + "?,".repeat(Math.min(rows.size(), 5) - 1) + "?)");
+            if (rows.size() >= 5) {
+                select("select count(*) from member");
+            }
+        }))
+            .doesNotThrowAnyException();
+    }
+
     @DisplayName("데이터를 만들면서 나간 조회는 비교에 넣지 않는다")
     @Test
     void selectsInAddRowShouldNotBeCompared() {
